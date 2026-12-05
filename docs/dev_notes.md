@@ -13,7 +13,8 @@ Learning log and design notes behind the project. For the project summary, resul
 - [7. Version-Range Matcher](#7-version-range-matcher)
 - [8. Generated Patch Tickets](#8-generated-patch-tickets)
 - [9. PySpark Rebuild](#9-pyspark-rebuild)
-- [10. Open Issues / Future Improvements](#10-open-issues--future-improvements)
+- [10. Databricks Bronze / Silver / Gold](#10-databricks-bronze--silver--gold)
+- [11. Open Issues / Future Improvements](#11-open-issues--future-improvements)
 
 ---
 
@@ -333,12 +334,27 @@ Built as a separate `cve_scores_df` (one row per CVE) and joined on `cve_id`, in
 - **Spark is slower here:** ~7 seconds, mostly startup. It pays off on data too big for one machine, not 18,000 rows.
 - **Parquet output is a folder:** one `part-00000-*.snappy.parquet` data file, an empty `_SUCCESS` marker (write finished), and hidden `.crc` checksums. 42 KB vs 7.8 MB for the same rows as JSON.
 
-## 10. Open Issues / Future Improvements
+## 10. Databricks Bronze / Silver / Gold
+
+Notebooks in `notebooks/`. Ran on Databricks Free Edition. Same logic as `spark_match.py`, split across three layers of Delta tables under `workspace.cve_compass`.
+
+| Layer | Notebook | What it does | Key tables |
+|---|---|---|---|
+| Bronze | `01_bronze.py` | Read Volume JSON as-is into Delta | `bronze_assets`, `bronze_installed_software`, `bronze_patches`, `bronze_nvd_page_0/1` |
+| Silver | `02_silver.py` | Flatten NVD; clean company tables; CVSS scores | `silver_cve_products` (2,053), `silver_cve_scores` (2,204), silver assets/software/patches |
+| Gold | `03_gold.py` | Join, version check, priority | `gold_exposures` (18,056; 37 `patch_now`) |
+
+- **Workspace** (sidebar) = notebooks. **Catalog** catalog named `workspace` = where tables and volumes live.
+- Bronze NVD pages are still 1 row each (nested). Flattening is Silver.
+- **Gotcha:** saving each NVD page as its own Bronze table freezes different nested schemas. Unioning them in Silver needs `unionByName(..., allowMissingColumns=True)` after exploding each page. Local `spark_match.py` never hit this because it read both JSON files in one wildcard load and merged schemas while reading.
+- Verified: Gold totals match local Python/PySpark exactly.
+
+## 11. Open Issues / Future Improvements
 
 - **Platform conditions ignored:** CPE AND/OR logic is not evaluated, so a "Chrome on Windows" CVE also matches Chrome on macOS.
 - **Letter versions:** `version_tuple` only handles numbers (`1.0.2k` would crash).
 - **Coverage:** only 26% of new CVEs have CPE data. Other sources (vendor advisories, description parsing) could fill gaps.
 - **Accepted risk priority:** currently shows as `review`; could get its own label so it doesn't clutter the to-do list.
 - **Timestamps:** synthetic timestamps are fixed strings; could be randomized within realistic ranges.
-- **`versionStartExcluding` in Spark:** `spark_match.py` doesn't check it, because the field doesn't exist in this week's data. A future pull that includes it would be read but ignored. Fix: define the schema explicitly, or add the column when it's missing.
-- **Next phase:** Databricks Bronze / Silver / Gold. `spark_match.py` splits naturally: raw JSON reads (Bronze), flattened `cve_products_df` plus clean asset, software, and patch tables (Silver), final exposures with priority (Gold).
+- **`versionStartExcluding` in Spark:** `spark_match.py` / Gold don't check it, because the field doesn't exist in this week's data. A future pull that includes it would be read but ignored. Fix: define the schema explicitly, or add the column when it's missing.
+- **Next phase:** Azure (ADF ingestion, ADLS, Azure SQL), then Power BI dashboard.

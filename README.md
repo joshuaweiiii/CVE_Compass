@@ -24,7 +24,7 @@ Security teams receive thousands of new CVEs every week. Most don't affect their
 
 Company data (assets, installed software, patch tickets) is synthetic, so the project is safe, legal, and fully shareable. Vulnerability data is real.
 
-The pipeline runs locally in plain Python and in PySpark, and both produce identical results. Next phases move it to Databricks (Bronze / Silver / Gold) and Azure (see [Roadmap](#roadmap)).
+The pipeline runs locally in plain Python and in PySpark, and again on Databricks as Bronze / Silver / Gold Delta tables. All three produce the same results. Next phases are Azure and Power BI (see [Roadmap](#roadmap)).
 
 ## Results
 
@@ -49,7 +49,7 @@ Priority breakdown:
 
 Out of 18,056 exposures, the security team gets a short list of **37** to fix immediately.
 
-The PySpark rebuild (`spark_match.py`) reproduces these results exactly: a row-by-row comparison against the Python output found zero differences across all 18,056 exposures.
+The PySpark rebuild (`spark_match.py`) reproduces these results exactly: a row-by-row comparison against the Python output found zero differences across all 18,056 exposures. The Databricks Gold table (`gold_exposures`) matches the same totals: 18,056 exposures, 470 assets, 37 `patch_now`.
 
 ## Pipeline
 
@@ -73,6 +73,9 @@ generate_synthetic.py ──► match_window.py ──► generate_synthetic_pat
 | `scripts/match_window.py` | Matches CVE products and version ranges to installed software, joins assets and patches (all `open` if no patch file yet), assigns priority | `data/processed/exposures_window.json` |
 | `scripts/generate_synthetic_patches.py` | Generates patch tickets for ~60% of asset + CVE pairs, weighted by priority | `data/raw/synthetic/generated/patches_records9773.json` |
 | `scripts/spark_match.py` | PySpark version of `match_window.py`: flattens nested NVD JSON with `explode`, joins on vendor + product, checks version ranges, joins assets and patches, assigns priority | `data/processed/exposures_spark/` (Parquet) |
+| `notebooks/01_bronze.py` | Databricks Bronze: load Volume JSON into Delta tables as-is | `workspace.cve_compass.bronze_*` |
+| `notebooks/02_silver.py` | Databricks Silver: flatten NVD, clean company tables, CVSS scores | `workspace.cve_compass.silver_*` |
+| `notebooks/03_gold.py` | Databricks Gold: match, prioritize, same 18,056 exposures as local | `workspace.cve_compass.gold_exposures` |
 
 ## Data Model
 
@@ -153,11 +156,18 @@ The generated patch tickets are already committed, so steps 5–6 are optional. 
 
 Step 8 needs Java 17 or 21 installed, since Spark runs on the JVM. Check with `java -version`.
 
+### Databricks (Free Edition)
+
+1. Upload the five raw JSON files to a Volume (e.g. `/Volumes/workspace/cve_compass/raw/`).
+2. Import `notebooks/01_bronze.py`, `02_silver.py`, and `03_gold.py` into the Workspace.
+3. Run them in order. Gold should print 18,056 exposures and 37 `patch_now`.
+
 ## Project Structure
 
 ```text
 cve_compass/
-├── scripts/                     # current pipeline (6 scripts above)
+├── scripts/                     # local Python + PySpark pipeline
+├── notebooks/                   # Databricks Bronze / Silver / Gold
 ├── data/
 │   ├── raw/nvd/                 # NVD pulls (not committed; re-create with fetch script)
 │   ├── raw/synthetic/generated/ # generated assets, software, patch tickets
@@ -171,7 +181,7 @@ cve_compass/
 
 - [x] Local Python pipeline: NVD pull, profiling, synthetic data, version-range matching, prioritization
 - [x] PySpark: rebuild flattening and joins as DataFrames (matches Python output exactly)
-- [ ] Databricks: Bronze / Silver / Gold Delta tables
+- [x] Databricks: Bronze / Silver / Gold Delta tables (same 18,056 exposures)
 - [ ] Azure: Data Factory ingestion, ADLS storage, Azure SQL serving layer
 - [ ] Power BI: exposure and priority dashboard
 - [ ] Data quality checks, monitoring, and CI/CD
