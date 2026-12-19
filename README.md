@@ -24,7 +24,7 @@ Security teams receive thousands of new CVEs every week. Most don't affect their
 
 Company data (assets, installed software, patch tickets) is synthetic, so the project is safe, legal, and fully shareable. Vulnerability data is real.
 
-The pipeline runs locally in plain Python and in PySpark, and again on Databricks as Bronze / Silver / Gold Delta tables. All three produce the same results. Next phases are Azure and Power BI (see [Roadmap](#roadmap)).
+The pipeline runs locally in plain Python and in PySpark, and again on Databricks as Bronze / Silver / Gold Delta tables. All three produce the same results. Raw and final data are also stored in Azure Data Lake Storage, with an Azure Data Factory pipeline copying files between layers. Next phase is Power BI (see [Roadmap](#roadmap)).
 
 ## Results
 
@@ -162,6 +162,21 @@ Step 8 needs Java 17 or 21 installed, since Spark runs on the JVM. Check with `j
 2. Import `notebooks/01_bronze.py`, `02_silver.py`, and `03_gold.py` into the Workspace.
 3. Run them in order. Gold should print 18,056 exposures and 37 `patch_now`.
 
+### Azure
+
+All resources live in one resource group (`rg-cve-compass`, West US 2) with a $20 actual-spend budget alert.
+
+| Resource | Name | Purpose |
+|---|---|---|
+| ADLS Gen2 storage account (hierarchical namespace on) | `stdcvecompassjgwei` | Cloud data lake |
+| Container `raw` | `raw/nvd/`, `raw/synthetic/` | Raw NVD pulls and synthetic company data |
+| Container `gold` | `gold/exposures_window.json` | Final 18,056 exposures, read by Power BI |
+| Data Factory | `adf-cve-compass-jgwei` | Orchestration |
+| Linked service | `ls_adls_cve_compass` | Data Factory's connection to the storage account |
+| Pipeline | `pl_copy_raw_to_bronze_demo` | Copy activity: `raw/synthetic/.../assets500.json` → `raw/bronze_demo/` (datasets `ds_assets_source` and `ds_assets_sink`) |
+
+Azure SQL was planned as the serving layer but could not be created: the Azure for Students subscription only allows certain regions, the university adds a US-only policy, and the allowed US regions had no SQL capacity. ADLS `gold` serves the final data instead.
+
 ## Project Structure
 
 ```text
@@ -182,6 +197,6 @@ cve_compass/
 - [x] Local Python pipeline: NVD pull, profiling, synthetic data, version-range matching, prioritization
 - [x] PySpark: rebuild flattening and joins as DataFrames (matches Python output exactly)
 - [x] Databricks: Bronze / Silver / Gold Delta tables (same 18,056 exposures)
-- [ ] Azure: Data Factory ingestion, ADLS storage, Azure SQL serving layer
+- [x] Azure: ADLS Gen2 storage (raw + gold), Data Factory copy pipeline (Azure SQL blocked by subscription region policy; ADLS `gold` serves instead)
 - [ ] Power BI: exposure and priority dashboard
 - [ ] Data quality checks, monitoring, and CI/CD
