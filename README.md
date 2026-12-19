@@ -73,6 +73,7 @@ generate_synthetic.py ──► match_window.py ──► generate_synthetic_pat
 | `scripts/match_window.py` | Matches CVE products and version ranges to installed software, joins assets and patches (all `open` if no patch file yet), assigns priority | `data/processed/exposures_window.json` |
 | `scripts/generate_synthetic_patches.py` | Generates patch tickets for ~60% of asset + CVE pairs, weighted by priority | `data/raw/synthetic/generated/patches_records9773.json` |
 | `scripts/spark_match.py` | PySpark version of `match_window.py`: flattens nested NVD JSON with `explode`, joins on vendor + product, checks version ranges, joins assets and patches, assigns priority | `data/processed/exposures_spark/` (Parquet) |
+| `scripts/export_exposures_csv.py` | Converts the final exposures JSON to CSV for Power BI | `data/processed/exposures.csv` |
 | `notebooks/01_bronze.py` | Databricks Bronze: load Volume JSON into Delta tables as-is | `workspace.cve_compass.bronze_*` |
 | `notebooks/02_silver.py` | Databricks Silver: flatten NVD, clean company tables, CVSS scores | `workspace.cve_compass.silver_*` |
 | `notebooks/03_gold.py` | Databricks Gold: match, prioritize, same 18,056 exposures as local | `workspace.cve_compass.gold_exposures` |
