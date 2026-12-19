@@ -8,6 +8,7 @@ Development notes and learning log: [`docs/dev_notes.md`](docs/dev_notes.md)
 
 - [Overview](#overview)
 - [Results](#results)
+- [Dashboard](#dashboard)
 - [Pipeline](#pipeline)
 - [Data Model](#data-model)
 - [Data Sources](#data-sources)
@@ -24,7 +25,7 @@ Security teams receive thousands of new CVEs every week. Most don't affect their
 
 Company data (assets, installed software, patch tickets) is synthetic, so the project is safe, legal, and fully shareable. Vulnerability data is real.
 
-The pipeline runs locally in plain Python and in PySpark, and again on Databricks as Bronze / Silver / Gold Delta tables. All three produce the same results. Raw and final data are also stored in Azure Data Lake Storage, with an Azure Data Factory pipeline copying files between layers. Next phase is Power BI (see [Roadmap](#roadmap)).
+The pipeline runs locally in plain Python and in PySpark, and again on Databricks as Bronze / Silver / Gold Delta tables. All three produce the same results. Raw and final data are also stored in Azure Data Lake Storage, with an Azure Data Factory pipeline copying files between layers. Results are presented in a two-page Power BI dashboard (see [Dashboard](#dashboard)).
 
 ## Results
 
@@ -50,6 +51,25 @@ Priority breakdown:
 Out of 18,056 exposures, the security team gets a short list of **37** to fix immediately.
 
 The PySpark rebuild (`spark_match.py`) reproduces these results exactly: a row-by-row comparison against the Python output found zero differences across all 18,056 exposures. The Databricks Gold table (`gold_exposures`) matches the same totals: 18,056 exposures, 470 assets, 37 `patch_now`.
+
+## Dashboard
+
+Power BI report built in the browser (Power BI Service) from `exposures.csv`. Slicers for device type, severity, and internet exposure filter every visual on the page.
+
+**Overview:** headline numbers, the 37 `patch_now` exposures sorted by CVSS score, and exposures by priority.
+
+![Power BI Overview page](docs/images/powerbi_overview.png)
+
+**Breakdown:** patch status, most-affected products, and severity by device type.
+
+![Power BI Breakdown page](docs/images/powerbi_breakdown.png)
+
+What the dashboard shows:
+
+- **Severity alone isn't priority.** Laptops and workstations carry ~4,200 CRITICAL exposures, but none are `patch_now` because they aren't internet-exposed, high-criticality machines. Every `patch_now` item is a server or VM.
+- **Four CVEs make up the whole urgent list.** n8n `CVE-2026-85165` (CVSS 9.9) accounts for 17 of the 37 `patch_now` rows, then undici `CVE-2026-84961` (10), curl `CVE-2026-18924` (6), and curl `CVE-2026-19931` (4).
+- **Browsers and email drive volume.** Chrome, Thunderbird, and Firefox account for ~13,400 of 18,056 exposures because they're installed on every laptop and workstation.
+- **Over half of exposures are still open** (9,883), with 4,377 patched.
 
 ## Pipeline
 
@@ -190,6 +210,7 @@ cve_compass/
 │   └── processed/               # exposures output: JSON (Python) and Parquet (Spark), not committed
 ├── prototype/                   # early versions: first API call, substring matcher, hand-written samples
 ├── docs/dev_notes.md            # development notes and learning log
+├── docs/images/                 # Power BI dashboard screenshots
 └── requirements.txt             # Python dependencies
 ```
 
@@ -199,5 +220,6 @@ cve_compass/
 - [x] PySpark: rebuild flattening and joins as DataFrames (matches Python output exactly)
 - [x] Databricks: Bronze / Silver / Gold Delta tables (same 18,056 exposures)
 - [x] Azure: ADLS Gen2 storage (raw + gold), Data Factory copy pipeline (Azure SQL blocked by subscription region policy; ADLS `gold` serves instead)
-- [ ] Power BI: exposure and priority dashboard
+- [x] Power BI: exposure and priority dashboard (Overview + Breakdown pages)
+- [ ] CISA KEV: flag actively exploited CVEs and factor them into priority
 - [ ] Data quality checks, monitoring, and CI/CD
