@@ -14,7 +14,8 @@ Learning log and design notes behind the project. For the project summary, resul
 - [8. Generated Patch Tickets](#8-generated-patch-tickets)
 - [9. PySpark Rebuild](#9-pyspark-rebuild)
 - [10. Databricks Bronze / Silver / Gold](#10-databricks-bronze--silver--gold)
-- [11. Open Issues / Future Improvements](#11-open-issues--future-improvements)
+- [11. Azure (ADLS + Data Factory)](#11-azure-adls--data-factory)
+- [12. Open Issues / Future Improvements](#12-open-issues--future-improvements)
 
 ---
 
@@ -349,7 +350,32 @@ Notebooks in `notebooks/`. Ran on Databricks Free Edition. Same logic as `spark_
 - **Gotcha:** saving each NVD page as its own Bronze table freezes different nested schemas. Unioning them in Silver needs `unionByName(..., allowMissingColumns=True)` after exploding each page. Local `spark_match.py` never hit this because it read both JSON files in one wildcard load and merged schemas while reading.
 - Verified: Gold totals match local Python/PySpark exactly.
 
-## 11. Open Issues / Future Improvements
+## 11. Azure (ADLS + Data Factory)
+
+Azure for Students subscription (~$100 credit). Everything sits in resource group `rg-cve-compass` (West US 2) with a $20 **actual-spend** budget alert.
+
+| Piece | What it is |
+|---|---|
+| Resource group | Project folder for every Azure resource; deleting it deletes everything inside |
+| Resource Manager | Azure's control system that creates/updates/deletes resources (and enforces policies) |
+| ADLS Gen2 (`stdcvecompassjgwei`) | A storage account with **hierarchical namespace** turned on (real folders). Containers: `raw` (NVD + synthetic) and `gold` (`exposures_window.json`) |
+| Data Factory (`adf-cve-compass-jgwei`) | Orchestration: moves data and schedules work |
+| Linked service (`ls_adls_cve_compass`) | Saved connection from Data Factory to the storage account |
+| Dataset (`ds_assets_source`, `ds_assets_sink`) | Pointer to a file/folder through a linked service |
+| Pipeline (`pl_copy_raw_to_bronze_demo`) | One Copy activity: source dataset → sink dataset (`raw/bronze_demo/assets500.json`) |
+
+- **Debug vs Trigger:** Debug runs the pipeline now from the editor (shows under Monitor → **Debug** tab, not Triggered). Trigger runs it on a schedule or on demand from the published version.
+- **Publish** = save pipeline/dataset/linked service changes to the factory. Running doesn't need a publish; `Publish all` is greyed out when nothing changed.
+- **Verify copies in the Portal** (storage account → Containers), not in Data Factory Studio.
+
+### Gotchas
+
+- **Region policies:** Azure for Students allows only a few regions (`canadacentral`, `westus2`, `swedencentral`, `belgiumcentral`, `northcentralus`), and UC Davis adds a US-only policy (`RequestDisallowedByPolicy`). West US and Central US were rejected outright.
+- **Azure SQL blocked:** the allowed US regions (`westus2`, `northcentralus`) returned SQL capacity errors. Decision: skip Azure SQL and serve the final data from the ADLS `gold` container.
+- **Storage region:** West US not offered, so West US 2. An extra storage account created by mistake in North Central US was deleted.
+- **Default dataset names** (`Binary2`, `Binary3`) were renamed to `ds_assets_source` / `ds_assets_sink` so the pipeline reads clearly.
+
+## 12. Open Issues / Future Improvements
 
 - **Platform conditions ignored:** CPE AND/OR logic is not evaluated, so a "Chrome on Windows" CVE also matches Chrome on macOS.
 - **Letter versions:** `version_tuple` only handles numbers (`1.0.2k` would crash).
@@ -357,4 +383,5 @@ Notebooks in `notebooks/`. Ran on Databricks Free Edition. Same logic as `spark_
 - **Accepted risk priority:** currently shows as `review`; could get its own label so it doesn't clutter the to-do list.
 - **Timestamps:** synthetic timestamps are fixed strings; could be randomized within realistic ranges.
 - **`versionStartExcluding` in Spark:** `spark_match.py` / Gold don't check it, because the field doesn't exist in this week's data. A future pull that includes it would be read but ignored. Fix: define the schema explicitly, or add the column when it's missing.
-- **Next phase:** Azure (ADF ingestion, ADLS, Azure SQL), then Power BI dashboard.
+- **ADF only copies one demo file:** the pipeline could be extended to copy all raw files, run on a schedule trigger, and call the Databricks notebooks.
+- **Next phase:** Power BI dashboard reading `gold/exposures_window.json`.
