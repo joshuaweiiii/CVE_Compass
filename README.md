@@ -54,7 +54,7 @@ The PySpark rebuild (`spark_match.py`) reproduces these results exactly: a row-b
 
 ## Dashboard
 
-Power BI report built in the browser (Power BI Service) from `exposures.csv`. Slicers for device type, severity, and internet exposure filter every visual on the page.
+Power BI report built in the browser (Power BI Service) from `exposures.csv`. Slicers for device type, severity, and internet exposure are synced across both pages.
 
 **Overview:** headline numbers, the 37 `patch_now` exposures sorted by CVSS score, and exposures by priority.
 
