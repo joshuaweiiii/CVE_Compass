@@ -15,7 +15,8 @@ Learning log and design notes behind the project. For the project summary, resul
 - [9. PySpark Rebuild](#9-pyspark-rebuild)
 - [10. Databricks Bronze / Silver / Gold](#10-databricks-bronze--silver--gold)
 - [11. Azure (ADLS + Data Factory)](#11-azure-adls--data-factory)
-- [12. Open Issues / Future Improvements](#12-open-issues--future-improvements)
+- [12. Power BI Dashboard](#12-power-bi-dashboard)
+- [13. Open Issues / Future Improvements](#13-open-issues--future-improvements)
 
 ---
 
@@ -375,7 +376,55 @@ Azure for Students subscription (~$100 credit). Everything sits in resource grou
 - **Storage region:** West US not offered, so West US 2. An extra storage account created by mistake in North Central US was deleted.
 - **Default dataset names** (`Binary2`, `Binary3`) were renamed to `ds_assets_source` / `ds_assets_sink` so the pipeline reads clearly.
 
-## 12. Open Issues / Future Improvements
+## 12. Power BI Dashboard
+
+Built in the browser (Power BI Service at `app.powerbi.com`, UC Davis account). Power BI Desktop is Windows-only, so it wasn't an option on a Mac.
+
+**Data path:** `exposures_window.json` → `scripts/export_exposures_csv.py` → `exposures.csv` → **Create → CSV** upload → semantic model `cve_compass_exposures` → report. The browser version handles CSV much more easily than nested JSON.
+
+| Page | Visuals |
+|---|---|
+| Overview | Cards (Total Exposures, Assets Affected, Patch Now), Patch Now table sorted by `base_score`, Exposures by priority bar chart |
+| Breakdown | Exposures by patch status, Top affected products, Severity by device type (stacked) |
+
+Slicers for `device_type`, `base_severity`, `internet_exposed` sit on both pages.
+
+### Measures
+
+| Card / visual | Field | Aggregation | Expected |
+|---|---|---|---|
+| Total Exposures | `cve_id` | Count | 18,056 |
+| Assets Affected | `asset_id` | **Count (Distinct)** | 470 |
+| Patch Now | `cve_id` + visual filter `priority = patch_now` | Count | 37 |
+
+- **Count vs Count (Distinct):** Count counts rows; Count (Distinct) counts unique values. One machine appears in many exposure rows, so assets need Distinct. `cve_id` with Distinct would give 131 (matched CVEs), not exposures.
+- **Filters pane controls which rows are counted; the field dropdown in the Visualizations pane controls how they're counted.**
+- `base_score` defaulted to **Sum** in the table; set to **Don't summarize** to show each row's score.
+- All numbers matched Python / PySpark / Databricks exactly.
+
+### Layout
+
+- Canvas is **1920 × 1080**. Positions are set exactly in Format visual → General → Properties (X, Y, width, height).
+- 20 px margins and gaps: three cards at width 613 (X = 20, 653, 1287); bottom row two visuals at width 930 (X = 20, 970).
+- Height is capped at `1080 − Y`, so a visual can't extend past the bottom of the page.
+- Default fonts look tiny on a 1920-wide canvas; card values ~36, slicer text ~14, title ~32.
+- Severity colors set by meaning (CRITICAL red, HIGH orange, MEDIUM yellow, LOW gray).
+
+### Gotchas
+
+- **No Upload button in My workspace:** use **Create → CSV** in the left sidebar instead.
+- **Display units:** cards showed `18.056K`; fixed under Callout → Values → Display units → None (the search box in the Format pane finds it fastest). The similar setting under Trend chart is unrelated.
+- **Font size vs width:** table values at 12 added a horizontal scrollbar, so 11.5 was kept.
+- **Slicers synced automatically** when copied from Overview and pasted onto Breakdown.
+- **Dropdown slicers overlap visuals when open.** That's normal; only the closed box needs to stay clear.
+
+### Takeaways
+
+- Laptops and workstations have ~4,200 CRITICAL exposures, but every `patch_now` row is a server (26) or VM (11). Severity alone isn't priority.
+- Four CVEs make up all 37 `patch_now` rows: n8n `CVE-2026-85165` (17), undici `CVE-2026-84961` (10), curl `CVE-2026-18924` (6), curl `CVE-2026-19931` (4).
+- Chrome, Thunderbird, Firefox account for ~13,400 of 18,056 exposures.
+
+## 13. Open Issues / Future Improvements
 
 - **Platform conditions ignored:** CPE AND/OR logic is not evaluated, so a "Chrome on Windows" CVE also matches Chrome on macOS.
 - **Letter versions:** `version_tuple` only handles numbers (`1.0.2k` would crash).
@@ -384,4 +433,5 @@ Azure for Students subscription (~$100 credit). Everything sits in resource grou
 - **Timestamps:** synthetic timestamps are fixed strings; could be randomized within realistic ranges.
 - **`versionStartExcluding` in Spark:** `spark_match.py` / Gold don't check it, because the field doesn't exist in this week's data. A future pull that includes it would be read but ignored. Fix: define the schema explicitly, or add the column when it's missing.
 - **ADF only copies one demo file:** the pipeline could be extended to copy all raw files, run on a schedule trigger, and call the Databricks notebooks.
-- **Next phase:** Power BI dashboard reading `gold/exposures_window.json`.
+- **Power BI uses a manual CSV upload:** refreshing needs a re-export and re-upload. Connecting Power BI directly to ADLS `gold` would automate it.
+- **CISA KEV:** flag actively exploited CVEs and add them to the `patch_now` rule.
