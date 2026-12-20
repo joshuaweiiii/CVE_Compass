@@ -1,5 +1,7 @@
 # CVE Compass
 
+[![CI](https://github.com/joshuaweiiii/CVE_Compass/actions/workflows/ci.yml/badge.svg)](https://github.com/joshuaweiiii/CVE_Compass/actions/workflows/ci.yml)
+
 **Match real NVD vulnerabilities to a company's machines and rank what to patch first.**
 
 Development notes and learning log: [`docs/dev_notes.md`](docs/dev_notes.md)
@@ -226,4 +228,4 @@ cve_compass/
 - [x] Azure: ADLS Gen2 storage (raw + gold), Data Factory copy pipeline (Azure SQL blocked by subscription region policy; ADLS `gold` serves instead)
 - [x] Power BI: exposure and priority dashboard (Overview + Breakdown pages)
 - [ ] CISA KEV: flag actively exploited CVEs and factor them into priority
-- [ ] Data quality checks, monitoring, and CI/CD
+- [x] Data quality checks (`check_quality.py`) and CI (GitHub Actions runs them on every push)
