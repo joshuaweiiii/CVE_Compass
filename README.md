@@ -4,7 +4,7 @@
 
 **Match real NVD vulnerabilities to a company's machines and rank what to patch first.**
 
-Development notes and learning log: [`docs/dev_notes.md`](docs/dev_notes.md)
+Don't have much time? Read here instead: [CVE Compass in 2 Minutes](docs/summary.md)
 
 ## Table of Contents
 
@@ -215,6 +215,7 @@ cve_compass/
 │   ├── raw/synthetic/generated/ # generated assets, software, patch tickets
 │   └── processed/               # exposures output: JSON (Python) and Parquet (Spark), not committed
 ├── prototype/                   # early versions: first API call, substring matcher, hand-written samples
+├── docs/summary.md              # 2-minute project summary
 ├── docs/dev_notes.md            # development notes and learning log
 ├── docs/images/                 # Power BI dashboard screenshots
 └── requirements.txt             # Python dependencies
@@ -229,3 +230,7 @@ cve_compass/
 - [x] Power BI: exposure and priority dashboard (Overview + Breakdown pages)
 - [ ] CISA KEV: flag actively exploited CVEs and factor them into priority
 - [x] Data quality checks (`check_quality.py`) and CI (GitHub Actions runs them on every push)
+
+---
+
+Development notes and learning log: [`docs/dev_notes.md`](docs/dev_notes.md)
