@@ -1,6 +1,6 @@
 # CVE Compass in 2 Minutes
 
-[← Back to full README](../README.md)
+[← Back to repo](https://github.com/joshuaweiiii/CVE_Compass)
 
 **The problem:** security teams get thousands of new vulnerabilities (CVEs) every week. Most don't affect their machines, and only a few are truly urgent.
 
