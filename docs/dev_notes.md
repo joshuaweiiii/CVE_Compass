@@ -16,7 +16,8 @@ Learning log and design notes behind the project. For the project summary, resul
 - [10. Databricks Bronze / Silver / Gold](#10-databricks-bronze--silver--gold)
 - [11. Azure (ADLS + Data Factory)](#11-azure-adls--data-factory)
 - [12. Power BI Dashboard](#12-power-bi-dashboard)
-- [13. Open Issues / Future Improvements](#13-open-issues--future-improvements)
+- [13. Data Quality Checks and CI](#13-data-quality-checks-and-ci)
+- [14. Open Issues / Future Improvements](#14-open-issues--future-improvements)
 
 ---
 
@@ -424,7 +425,33 @@ Slicers for `device_type`, `base_severity`, `internet_exposed` sit on both pages
 - Four CVEs make up all 37 `patch_now` rows: n8n `CVE-2026-85165` (17), undici `CVE-2026-84961` (10), curl `CVE-2026-18924` (6), curl `CVE-2026-19931` (4).
 - Chrome, Thunderbird, Firefox account for ~13,400 of 18,056 exposures.
 
-## 13. Open Issues / Future Improvements
+## 13. Data Quality Checks and CI
+
+### `scripts/check_quality.py`
+
+A list of rules the data must follow. Each rule prints `PASS` or `FAIL`; every rule runs even if an earlier one fails, so one run shows all problems. Exits with code 1 if anything failed (that's what makes CI go red).
+
+| Group | Rules |
+|---|---|
+| Assets | 500 rows; unique `asset_id` and hostname; valid `device_type` / `business_criticality`; `internet_exposed` is a real boolean |
+| Installed software | 1,396 rows; every `asset_id` exists in assets (foreign key); no empty vendor/product/version; versions are numeric dotted; one version per product per asset |
+| Patch tickets | 9,773 rows; every `asset_id` exists in assets; valid `patch_status`; one ticket per asset + CVE; `patched_timestamp` set only when `patched`; `exception_reason` set only when `accepted_risk` |
+| Exposures | 18,056 rows; no empty IDs; no duplicate asset + CVE + product; valid priority / status; `base_score` 0–10; `done` if and only if `patched`; every `patch_now` row meets all four rule conditions |
+
+- **Exposures checks are skipped if `exposures_window.json` doesn't exist.** It isn't committed, so CI only checks the synthetic data. Run the script locally after `match_window.py` to check everything.
+- First run: 26/26 passed.
+- Types of checks used: **row counts**, **uniqueness**, **allowed values**, **foreign keys** (child rows point to a real parent), **consistency between fields** (status vs timestamp), and **business rules** (priority logic).
+
+### GitHub Actions (`.github/workflows/ci.yml`)
+
+On every push to `main` (and every pull request), GitHub starts a temporary Ubuntu machine, checks out the repo, installs Python 3.12, and runs `python scripts/check_quality.py`. Result shows as a ✓ / ✗ next to the commit and in the **Actions** tab.
+
+- **Doesn't install `requirements.txt`:** the checks only use the standard library, and installing `pyspark` would add a large download to every run for nothing.
+- **README badge:** `actions/workflows/ci.yml/badge.svg` shows passing / failing.
+- **Gotcha:** right after the first run the badge showed "no status" even though the commit had a green ✓. GitHub caches badge images; a hard refresh (Cmd + Shift + R) or a few minutes fixes it.
+- Tested before pushing by running the script in a fresh `git clone` (no local exposures file), which is what CI sees.
+
+## 14. Open Issues / Future Improvements
 
 - **Platform conditions ignored:** CPE AND/OR logic is not evaluated, so a "Chrome on Windows" CVE also matches Chrome on macOS.
 - **Letter versions:** `version_tuple` only handles numbers (`1.0.2k` would crash).
@@ -435,3 +462,5 @@ Slicers for `device_type`, `base_severity`, `internet_exposed` sit on both pages
 - **ADF only copies one demo file:** the pipeline could be extended to copy all raw files, run on a schedule trigger, and call the Databricks notebooks.
 - **Power BI uses a manual CSV upload:** refreshing needs a re-export and re-upload. Connecting Power BI directly to ADLS `gold` would automate it.
 - **CISA KEV:** flag actively exploited CVEs and add them to the `patch_now` rule.
+- **Unit tests:** add `pytest` tests for `version_tuple`, `is_version_vulnerable`, and the priority rule using tiny hand-made inputs, and run them in CI.
+- **CI can't check exposures:** the NVD pulls and exposures output aren't committed. A small committed sample (a few CVEs + expected exposures) would let CI test the matcher end to end.
